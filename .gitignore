@@ -1,0 +1,10 @@
+*
+!/.gitignore
+!/LICENSE
+!/README.md
+!/requirements.txt
+!/viewer.html
+!/workbook.py
+!/xlsx2html.py
+!/test_workbook.py
+!/test_render.py

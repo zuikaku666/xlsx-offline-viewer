@@ -1,0 +1,72 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>离线表格</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f2f6f8;color:#122d48;font:15px/1.6 system-ui}
+header{background:#102c47;color:white;padding:32px 5% 50px}small{letter-spacing:2px;color:#79e0cd}
+h1{margin:8px 0;font-size:clamp(24px,4vw,38px);overflow-wrap:anywhere}
+main{width:92%;margin:-28px auto 30px;background:white;border-radius:16px;box-shadow:0 8px 30px #19395812;overflow:hidden}
+nav,section,footer{display:flex;align-items:center;gap:10px;padding:16px 20px;flex-wrap:wrap}
+nav{border-bottom:1px solid #dde7eb}button,input,select{font:inherit;color:inherit;border:1px solid #cbd9e0;padding:8px 13px;border-radius:8px;background:white;max-width:100%}
+button{cursor:pointer}button:hover:not(:disabled){background:#e4f7f3;color:#006357}button:disabled{opacity:.4;cursor:default}
+[aria-pressed=true]{background:#006c60;color:white;border-color:#006c60}
+input{flex:1;min-width:130px}div{overflow:auto;max-height:61vh}table{width:100%;border-spacing:0;text-align:left}
+th{position:sticky;top:0;background:#eaf1f5;white-space:nowrap}th button{border:0;background:none;font-weight:650}
+td{padding:12px 15px;white-space:pre-wrap;min-width:90px;max-width:420px;overflow-wrap:anywhere;border-bottom:1px solid #edf1f4}
+tr:hover{background:#eefaf7}output{margin-right:auto;font-variant-numeric:tabular-nums}footer{border-top:1px solid #dde7eb}
+</style>
+<header><small>WORKBOOK　/　离线阅览</small><h1></h1><span></span></header>
+<main><nav aria-label="工作表"></nav><section><select aria-label="搜索列"></select><input type="search" aria-label="搜索" placeholder="搜索当前表…" autocomplete="off"><button id="reset">清除条件</button></section>
+<div><table><thead></thead><tbody></tbody></table></div>
+<footer><output aria-live="polite"></output><button id="prev">上一页</button><button id="next">下一页</button></footer></main>
+<script type="application/json" id="book">__BOOK__</script>
+<script>
+const $=s=>document.querySelector(s),[title,book]=JSON.parse($('#book').textContent)
+document.title=$('h1').textContent=title
+$('span').textContent=book.length+' 张工作表　/　'+book.reduce((s,t)=>s+t.rows.length,0)+' 条记录'
+const search=$('input'),field=$('select'),limit=50,collate=new Intl.Collator('zh',{numeric:true})
+let active=0,page=0,col=-1,dir=1
+function button(text,action){
+ const b=document.createElement('button');b.textContent=text;b.onclick=action;return b
+}
+function selectSheet(i){
+ active=i
+ const t=book[i]
+ field.replaceChildren(new Option('全部列','-1'),...t.columns.map((x,j)=>new Option(x,j)))
+ document.querySelectorAll('nav button').forEach((b,j)=>b.setAttribute('aria-pressed',i===j))
+ reset()
+}
+function reset(){search.value='';field.selectedIndex=0;col=-1;page=0;draw()}
+function draw(){
+ const t=book[active],q=search.value.trim().toLowerCase(),k=Number(field.value)
+ const rows=t.rows.filter(r=>!q||r.some((v,i)=>(k<0||k===i)&&String(v??'').toLowerCase().includes(q)))
+ if(col>=0) rows.sort((x,y)=>{
+  const a=x[col],b=y[col]
+  if(a==null||b==null)return Number(a==null)-Number(b==null)
+  return dir*(typeof a==='number'&&typeof b==='number'?a-b:collate.compare(a,b))
+ })
+ const head=$('thead');head.replaceChildren()
+ const line=head.insertRow()
+ t.columns.forEach((x,j)=>{
+  const th=document.createElement('th')
+  th.setAttribute('aria-sort',col===j?(dir===1?'ascending':'descending'):'none')
+  th.append(button(x+(col===j?(dir===1?' ↑':' ↓'):' ↕'),()=>{dir=col===j?-dir:1;col=j;page=0;draw()}))
+  line.append(th)
+ })
+ const body=$('tbody');body.replaceChildren()
+ for(const row of rows.slice(page*limit,(page+1)*limit)){
+  const tr=body.insertRow()
+  for(const v of row)tr.insertCell().textContent=v??'—'
+ }
+ if(!rows.length){const cell=body.insertRow().insertCell();cell.colSpan=t.columns.length;cell.textContent='没有匹配记录，请调整搜索条件。'}
+ $('output').textContent=rows.length+' 条记录 · 第 '+(page+1)+' / '+Math.max(1,Math.ceil(rows.length/limit))+' 页'
+ $('#prev').disabled=!page;$('#next').disabled=(page+1)*limit>=rows.length;$('div').scrollTop=0
+}
+book.forEach((t,i)=>$('nav').append(button(t.name+' · '+t.rows.length,()=>selectSheet(i))))
+search.oninput=field.onchange=()=>{page=0;draw()}
+$('#reset').onclick=reset
+$('#prev').onclick=()=>{page--;draw()}
+$('#next').onclick=()=>{page++;draw()}
+selectSheet(0)
+</script></html>
